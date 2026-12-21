@@ -1,6 +1,6 @@
 ---
 name: network-optimizer
-description: Diagnose and optimize this Mac and the user's own devices — network (slow internet, lag, Wi-Fi, bufferbloat, DNS, bandwidth hogs, LAN devices) plus memory, CPU, battery and energy use, and a focus mode that dedicates the computer to one app or task. Use when the user asks to check, speed up, fix or optimize their network, a device, a slow/hot computer, battery life, or wants to focus the computer on one task (game, render, export, call, build).
+description: Diagnose and optimize this Mac and the user's own devices — network (slow internet, lag, Wi-Fi, bufferbloat, DNS, bandwidth hogs, LAN devices) plus memory, CPU, battery and energy use, and a focus mode that dedicates the computer to one app or task, including devices plugged in by USB-C (Mac, Linux/Pi, Android, iPhone/iPad). Use when the user asks to check, speed up, fix or optimize their network, a device, a slow/hot computer, battery life, or wants to focus the computer on one task (game, render, export, call, build), or plugs a device in by cable.
 ---
 
 # Network & System Optimizer
@@ -22,8 +22,8 @@ Use `--speed` when the complaint is a slow or laggy connection. Skip it when the
 
 Devices live in `devices.conf` in the project root, one per line: `name  ssh-target  notes`
 (e.g. `nas  admin@192.168.1.20  Synology`). If it doesn't exist, show the LAN list from step 1
-(plus `dns-sd -B _ssh._tcp local.` for a few seconds to find SSH-capable devices) and ask the user
-which ones are theirs and how to log in. Only add devices the user confirms are theirs.
+and ask the user which ones are theirs and how to log in (Macs answer at `<name>.local`, shown in
+their Settings → General → Sharing). Only add devices the user confirms are theirs.
 
 Run the same snapshot remotely — key auth only, never type a password:
 
@@ -100,3 +100,31 @@ When the user wants everything going to one app or task (a game, render, export,
    bash "${CLAUDE_SKILL_DIR}/scripts/focus.sh" stop
    ```
    and remind them to undo anything from step 3. `focus.sh status` shows whether it is on.
+
+## 6. Devices plugged in by USB-C
+
+Find what's connected:
+
+```bash
+bash "${CLAUDE_SKILL_DIR}/scripts/usb.sh" scan
+```
+
+- **Another Mac**: the cable creates a Thunderbolt Bridge link; the peer shows under "Cable network links"
+  or as `<name>.local`. The other Mac needs Remote Login on (System Settings → General → Sharing) and the
+  user's SSH key. Then use step 2 as for any device, focus mode included:
+  `ssh -o BatchMode=yes <user>@<name>.local 'bash -s start "App Name"' < "${CLAUDE_SKILL_DIR}/scripts/focus.sh"`
+  (stop with `'bash -s stop'`).
+- **Linux PC / Raspberry Pi**: works when the device runs USB Ethernet gadget mode (Pi Zero/4/5 can) or the
+  two are linked with a USB-C network adapter. Shows as a peer under "Cable network links"; then step 2.
+- **Android**: `usb.sh android [serial]` (needs adb: ask before running `brew install android-platform-tools`;
+  the user enables Developer options → USB debugging and accepts the prompt on the phone).
+  Fixes, each only with a yes:
+  - Stop an app: `adb shell am force-stop <package>` (find package with `adb shell pm list packages | grep <name>`)
+  - Battery saver: `adb shell settings put global low_power 1` (undo: `0`)
+  - Background restriction for a battery hog: `adb shell cmd appops set <package> RUN_ANY_IN_BACKGROUND ignore` (undo: `allow`)
+  Never uninstall or clear app data.
+- **iPhone / iPad**: `usb.sh ios [udid]` (needs libimobiledevice: ask before `brew install libimobiledevice`;
+  the user unlocks the device and taps Trust). Read-only: Apple allows no changes over USB, so give the
+  user steps to do in Settings (Low Power Mode, Background App Refresh, Battery → app usage).
+- **iPhone as hotspot over cable**: it shows under "Cable network links" as iPhone USB; the normal network
+  checks in step 1 then measure that connection.

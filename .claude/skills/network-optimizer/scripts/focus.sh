@@ -18,7 +18,7 @@ start)
   [ -z "$TP" ] && { echo "No running process matches \"$T\". Open it first."; exit 1; }
 
   echo "$T" > "$STATE"
-  caffeinate -dimsu -w "$TP" >/dev/null 2>&1 &
+  nohup caffeinate -dimsu -w "$TP" </dev/null >/dev/null 2>&1 &  # detached so it survives an SSH session ending
   echo "caffeinate $!" >> "$STATE"
 
   n=0
