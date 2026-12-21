@@ -1,7 +1,10 @@
 #!/bin/bash
-# Read-only network snapshot for macOS or Linux. Changes nothing.
+# Read-only system + network snapshot for macOS or Linux (Windows: hands off to diagnose.ps1). Changes nothing.
 # Usage: diagnose.sh [--speed]   (--speed adds a ~20s throughput/bufferbloat test)
 # Runs locally, or on a remote device: ssh host 'bash -s' < diagnose.sh
+
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*)
+  exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$(dirname "$0")")\\diagnose.ps1" ${1:+-Speed};; esac
 
 sec() { printf '\n=== %s ===\n' "$1"; }
 OS=$(uname -s)
@@ -80,5 +83,8 @@ if [ "$OS" = Darwin ]; then arp -an | grep -v incomplete; else ip neigh | grep -
 if [ "$1" = --speed ]; then
   sec "Throughput + responsiveness (bufferbloat)"
   if command -v networkQuality >/dev/null; then networkQuality -s 2>&1
-  else echo "networkQuality not available on this OS"; fi
+  else  # no built-in test on Linux: time a 25 MB download from Cloudflare
+    curl -s -o /dev/null -w 'download: %{speed_download} bytes/s\n' 'https://speed.cloudflare.com/__down?bytes=25000000' \
+      | awk '{printf "download: %.1f Mbit/s\n", $2*8/1e6}'
+  fi
 fi

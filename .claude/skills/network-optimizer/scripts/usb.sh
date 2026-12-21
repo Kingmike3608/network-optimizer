@@ -1,38 +1,58 @@
 #!/bin/bash
-# Find and check devices plugged into this Mac by USB-C. Read-only.
+# Find and check devices plugged into this computer by USB-C (macOS, Linux, Windows via Git Bash). Read-only.
 # Usage: usb.sh scan | android [serial] | ios [udid]
-# Macs and Linux devices linked by cable show up as network peers: check them with diagnose.sh over SSH.
+# Macs, Linux and Windows PCs linked by cable show up as network peers: check them with diagnose.sh over SSH.
 
 sec() { printf '\n=== %s ===\n' "$1"; }
+OS=$(uname -s)
+# install hint per OS: hint <brew pkg> <apt pkg> <windows instruction>
+hint() { case "$OS" in Darwin) echo "brew install $1";; Linux) echo "sudo apt install $2 (or your distro's package)";; *) echo "$3";; esac; }
 
 case "${1:-scan}" in
 scan)
   sec "Cable network links (Mac via Thunderbolt Bridge, Linux/Pi via USB Ethernet gadget)"
-  # Hardware ports that only exist over a cable; iPhone USB = Personal Hotspot over cable.
+  # Links that only exist over a cable; iPhone USB = Personal Hotspot over cable.
   found=0
-  while IFS='|' read -r port dev; do
-    st=$(ifconfig "$dev" 2>/dev/null | awk '/status:/{print $2}')
-    ip=$(ifconfig "$dev" 2>/dev/null | awk '/inet /{print $2; exit}')
-    [ "$st" = active ] || [ -n "$ip" ] || continue
-    found=1; echo "$port ($dev) my IP: ${ip:-none}"
-    arp -an -i "$dev" 2>/dev/null | grep -v incomplete | awk '{gsub(/[()]/,"",$2); print "  peer: " $2}'
-  done < <(networksetup -listallhardwareports | awk -F': ' '/Hardware Port/{p=$2} /Device/{print p "|" $2}' \
-           | grep -iE 'thunderbolt bridge|rndis|gadget|cdc|usb|iphone|ipad')
+  case "$OS" in
+  Darwin)
+    while IFS='|' read -r port dev; do
+      st=$(ifconfig "$dev" 2>/dev/null | awk '/status:/{print $2}')
+      ip=$(ifconfig "$dev" 2>/dev/null | awk '/inet /{print $2; exit}')
+      [ "$st" = active ] || [ -n "$ip" ] || continue
+      found=1; echo "$port ($dev) my IP: ${ip:-none}"
+      arp -an -i "$dev" 2>/dev/null | grep -v incomplete | awk '{gsub(/[()]/,"",$2); print "  peer: " $2}'
+    done < <(networksetup -listallhardwareports | awk -F': ' '/Hardware Port/{p=$2} /Device/{print p "|" $2}' \
+             | grep -iE 'thunderbolt bridge|rndis|gadget|cdc|usb|iphone|ipad')
+    ;;
+  Linux)
+    # usb0 = gadget, enx<mac> = USB Ethernet, thunderbolt0 = Thunderbolt networking, ipheth = iPhone tether
+    for dev in $(ls /sys/class/net); do
+      drv=$(basename "$(readlink /sys/class/net/$dev/device/driver 2>/dev/null)" 2>/dev/null)
+      echo "$dev $drv" | grep -qiE '^(usb|enx|thunderbolt)|rndis|cdc_ether|cdc_ncm|ipheth|thunderbolt' || continue
+      [ "$(cat /sys/class/net/$dev/operstate 2>/dev/null)" = up ] || continue
+      found=1; echo "$dev (${drv:-?}) my IP: $(ip -4 -o addr show "$dev" | awk '{print $4}')"
+      ip neigh show dev "$dev" | grep -v FAILED | awk '{print "  peer: " $1}'
+    done
+    ;;
+  *)
+    powershell.exe -NoProfile -Command "Get-NetAdapter | Where-Object { \$_.Status -eq 'Up' -and \$_.InterfaceDescription -match 'RNDIS|USB|Thunderbolt|Apple Mobile|Gadget|NCM' } | ForEach-Object { '{0} ({1}) my IP: {2}' -f \$_.Name, \$_.InterfaceDescription, (Get-NetIPAddress -InterfaceIndex \$_.ifIndex -AddressFamily IPv4).IPAddress; Get-NetNeighbor -InterfaceIndex \$_.ifIndex -AddressFamily IPv4 | Where-Object State -ne 'Unreachable' | ForEach-Object { '  peer: ' + \$_.IPAddress } }" | tr -d '\r' | grep . && found=1
+    ;;
+  esac
   [ $found = 0 ] && echo "none active"
   echo "Reach a cabled Mac by its <name>.local (shown in its Settings → General → Sharing)."
 
   sec "Android (adb)"
   if command -v adb >/dev/null; then adb devices -l | tail -n +2 | grep . || echo "none (unlock phone, enable USB debugging, accept the prompt)"
-  else echo "adb not installed (brew install android-platform-tools)"; fi
+  else echo "adb not installed ($(hint android-platform-tools adb "winget install Google.PlatformTools"))"; fi
 
   sec "iPhone / iPad (libimobiledevice)"
   if command -v idevice_id >/dev/null; then idevice_id -l | grep . || echo "none (unlock it and tap Trust)"
-  else echo "libimobiledevice not installed (brew install libimobiledevice)"
-    system_profiler SPUSBHostDataType 2>/dev/null | grep -iE 'iphone|ipad' | sed 's/^ */  seen on USB: /'; fi
+  else echo "libimobiledevice not installed ($(hint libimobiledevice libimobiledevice-utils "get it from libimobiledevice.org"))"
+    [ "$OS" = Darwin ] && system_profiler SPUSBHostDataType 2>/dev/null | grep -iE 'iphone|ipad' | sed 's/^ */  seen on USB: /'; fi
   ;;
 
 android)
-  command -v adb >/dev/null || { echo "adb not installed (brew install android-platform-tools)"; exit 1; }
+  command -v adb >/dev/null || { echo "adb not installed ($(hint android-platform-tools adb "winget install Google.PlatformTools"))"; exit 1; }
   A="adb ${2:+-s $2} shell"
   sec "Device"; $A getprop ro.product.model; $A getprop ro.build.version.release | sed 's/^/Android /'
   sec "Battery"; $A dumpsys battery | grep -E 'level|status|health|temperature|AC powered|USB powered'
@@ -46,7 +66,7 @@ android)
   ;;
 
 ios)
-  command -v ideviceinfo >/dev/null || { echo "libimobiledevice not installed (brew install libimobiledevice)"; exit 1; }
+  command -v ideviceinfo >/dev/null || { echo "libimobiledevice not installed ($(hint libimobiledevice libimobiledevice-utils "get it from libimobiledevice.org"))"; exit 1; }
   U="${2:+-u $2}"
   sec "Device"; ideviceinfo $U -k ProductType; ideviceinfo $U -k ProductVersion | sed 's/^/iOS /'
   sec "Battery"; ideviceinfo $U -q com.apple.mobile.battery 2>/dev/null
