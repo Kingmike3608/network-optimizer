@@ -1,4 +1,4 @@
-# Magic Wand
+# Network Optimizer
 
 A [Claude Code](https://claude.com/claude-code) skill that diagnoses and optimizes your computer (macOS, Windows or Linux) and your own devices:
 
@@ -26,17 +26,17 @@ Diagnostics are read-only. Claude proposes fixes ranked by impact and applies ea
 macOS / Linux:
 
 ```bash
-git clone https://github.com/Kingmike3608/magic-wand.git
+git clone https://github.com/Kingmike3608/network-optimizer.git
 mkdir -p ~/.claude/skills
-cp -R magic-wand/.claude/skills/network-optimizer ~/.claude/skills/
+cp -R network-optimizer/.claude/skills/network-optimizer ~/.claude/skills/
 ```
 
 Windows (PowerShell):
 
 ```powershell
-git clone https://github.com/Kingmike3608/magic-wand.git
+git clone https://github.com/Kingmike3608/network-optimizer.git
 New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
-Copy-Item -Recurse magic-wand\.claude\skills\network-optimizer "$HOME\.claude\skills\"
+Copy-Item -Recurse network-optimizer\.claude\skills\network-optimizer "$HOME\.claude\skills\"
 ```
 
 Or just open Claude Code inside the cloned folder; the skill is picked up from `.claude/skills/`.
