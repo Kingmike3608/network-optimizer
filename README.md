@@ -46,3 +46,7 @@ bash .claude/skills/network-optimizer/scripts/focus.sh start "App Name" | stop |
 ## Requirements
 
 macOS (all features) or Linux (diagnostics only; focus mode is macOS-only). No dependencies beyond built-in tools.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
