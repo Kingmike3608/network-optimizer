@@ -4,10 +4,11 @@
 # Usage: bash tests/macos-experiments.sh        (~2 min, briefly loads every CPU core)
 S="$(cd "$(dirname "$0")/.." && pwd)/.claude/skills/network-optimizer/scripts"
 PASS=0; FAIL=0
+export XDG_STATE_HOME=$(mktemp -d)   # keep the planted hogs out of the real run history
 ok()   { echo "  PASS: $1"; PASS=$((PASS+1)); }
 bad()  { echo "  FAIL: $1"; FAIL=$((FAIL+1)); }
 check(){ if eval "$2"; then ok "$1"; else bad "$1"; fi; }
-PIDS=(); cleanup() { kill "${PIDS[@]}" 2>/dev/null; bash "$S/focus.sh" stop >/dev/null 2>&1; }
+PIDS=(); cleanup() { kill "${PIDS[@]}" 2>/dev/null; bash "$S/focus.sh" stop >/dev/null 2>&1; rm -rf "$XDG_STATE_HOME"; }
 trap cleanup EXIT
 
 echo "== Exp 1: diagnose.sh detects planted hogs"
@@ -19,7 +20,7 @@ sleep 6   # let the memory fill and the download get going
 OUT=$(bash "$S/diagnose.sh" 2>&1)
 sect() { echo "$OUT" | awk -v s="=== $1" 'index($0,s)==1{f=1;next} /^=== /{f=0} f'; }
 check "CPU hog (pid $CPU) in Top CPU" '[ -n "$(sect "Top CPU" | awk -v p=$CPU "\$1==p")" ]'
-check "CPU hog near 100%" '[ "$(sect "Top CPU" | awk -v p=$CPU "\$1==p{print int(\$3)}")" -ge 80 ]'
+check "CPU hog near 100%" '[ "$(sect "Top CPU" | awk -v p=$CPU "\$1==p{print int(\$2)}")" -ge 80 ]'
 check "Memory hog (pid $MEM) in Top memory" '[ -n "$(sect "Top memory" | awk -v p=$MEM "\$1==p")" ]'
 check "Download (curl) in Top bandwidth" 'sect "Top bandwidth" | grep -q "^curl\."'
 check "Download is the top bandwidth user" 'sect "Top bandwidth" | head -1 | grep -q "^curl\."'

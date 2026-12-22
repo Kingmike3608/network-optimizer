@@ -4,10 +4,10 @@ param([switch]$Speed)
 $ErrorActionPreference = 'SilentlyContinue'
 function Sec($t) { "`n=== $t ===" }
 
-Sec "Host"; "$env:COMPUTERNAME (Windows $([Environment]::OSVersion.Version))"
+$os = Get-CimInstance Win32_OperatingSystem
+Sec "Host"; "$env:COMPUTERNAME (Windows $([Environment]::OSVersion.Version)), up {0:%d} days {0:hh\:mm}" -f ((Get-Date) - $os.LastBootUpTime)
 
 Sec "Memory"
-$os = Get-CimInstance Win32_OperatingSystem
 "free: {0:N0} MB of {1:N0} MB ({2:N0}% free)" -f ($os.FreePhysicalMemory/1KB), ($os.TotalVisibleMemorySize/1KB), (100*$os.FreePhysicalMemory/$os.TotalVisibleMemorySize)
 $pf = Get-CimInstance Win32_PageFileUsage | Measure-Object CurrentUsage, AllocatedBaseSize -Sum
 "page file used: {0} MB of {1} MB" -f $pf[0].Sum, $pf[1].Sum
@@ -32,6 +32,13 @@ $full = (Get-CimInstance -Namespace root\wmi BatteryFullChargedCapacity).FullCha
 $design = (Get-CimInstance -Namespace root\wmi BatteryStaticData).DesignedCapacity
 if ($full -and $design) { "battery health: {0:N0}% of design capacity" -f (100*$full/$design) }
 "(apps blocking sleep: run 'powercfg /requests' in an admin terminal)"
+
+Sec "Starts at login"
+Get-CimInstance Win32_StartupCommand | ForEach-Object { "$($_.Name)  $($_.Command)" }
+
+Sec "Security"
+"Defender real-time protection on: $((Get-MpComputerStatus).RealTimeProtectionEnabled)"
+Get-NetFirewallProfile | ForEach-Object { "$($_.Name) firewall on: $($_.Enabled)" }
 
 Sec "Default route"
 $r = Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1
