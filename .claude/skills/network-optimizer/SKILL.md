@@ -54,7 +54,9 @@ user steps to do in the device's own admin page or app.
 | Gateway fine, 1.1.1.1 bad | ISP / modem | Reboot modem, call ISP with the ping numbers |
 | Signal worse than -70 dBm (or under 50% on Windows), low Tx rate | Range | Same as row 1 |
 | Responsiveness "Low" / RPM < 200 under load | Bufferbloat | Turn on SQM / Smart Queue / QoS in the router |
-| DNS lookups >100 ms | Slow resolver | Switch DNS to 1.1.1.1 / 9.9.9.9 / 8.8.8.8 |
+| DNS lookups >100 ms, and "DNS interception" says not intercepted | Slow resolver | Switch DNS to 1.1.1.1 / 9.9.9.9 / 8.8.8.8 |
+| "DNS interception" says INTERCEPTED | Router/ISP answers all DNS itself | Don't propose a DNS server change: it has no effect. If lookups are slow, suggest the browser's secure DNS (DNS over HTTPS) setting, which bypasses the interception, or the router's own DNS settings |
+| A big download/upload running while browsing is slow | Bandwidth contention | Focus mode on the browser (tested: page loads 2-3x faster with a competing download), or pause the transfer |
 | One process dominates bytes or connections | Bandwidth hog | Pause/limit it (cloud sync, updates, torrents) |
 | MTU not 1500 on Ethernet/Wi-Fi | Misconfig | Reset to 1500 unless VPN/PPPoE needs less |
 | Memory free under 20%, or swap/page file used over half | Memory pressure | Quit or restart the biggest apps in "Top memory" (browsers with many tabs first) |

@@ -52,6 +52,10 @@ Sec "DNS lookup time"
 foreach ($d in 'google.com','apple.com','cloudflare.com') {
   "{0} {1:N0} ms" -f $d, (Measure-Command { Resolve-DnsName $d -DnsOnly -NoHostsFile | Out-Null }).TotalMilliseconds }
 
+Sec "DNS interception"
+# 192.0.2.53 never runs DNS: an answer means the router/ISP answers all DNS, so changing servers does nothing.
+if (Resolve-DnsName example.com -Server 192.0.2.53 -DnsOnly -QuickTimeout -Type A) { "INTERCEPTED: DNS queries to any server are answered by the router/ISP" } else { "not intercepted" }
+
 Sec "Top network users (open connections per process)"
 # shortcut: per-process bytes need admin ETW tracing; connection count is the no-admin proxy.
 Get-NetTCPConnection -State Established | Group-Object OwningProcess | Sort-Object Count -Descending | Select-Object -First 8 |

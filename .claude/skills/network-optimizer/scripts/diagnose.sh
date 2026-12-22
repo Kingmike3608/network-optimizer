@@ -68,6 +68,15 @@ for d in google.com apple.com cloudflare.com; do
   case "$t0" in *N) echo "$d ok";; *) echo "$d $(( (t1-t0)/1000000 )) ms";; esac
 done
 
+sec "DNS interception"
+# 192.0.2.53 is a reserved documentation address that never runs DNS: an answer means the
+# router or ISP answers all DNS itself, so changing DNS servers has no effect on this network.
+if command -v dig >/dev/null; then
+  if [ -n "$(dig +short +time=2 +tries=1 example.com @192.0.2.53 2>/dev/null | grep -E '^[0-9.]+$')" ]; then
+    echo "INTERCEPTED: DNS queries to any server are answered by the router/ISP"
+  else echo "not intercepted"; fi
+else echo "dig not installed; skipped"; fi
+
 sec "Top bandwidth users (bytes in/out, 2s sample)"
 if [ "$OS" = Darwin ]; then
   # -L 2 prints two samples; the last line per process wins, which is the 2s delta.
