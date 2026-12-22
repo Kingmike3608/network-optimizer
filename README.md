@@ -1,5 +1,7 @@
 # Network Optimizer
 
+[![test](https://github.com/Kingmike3608/network-optimizer/actions/workflows/test.yml/badge.svg)](https://github.com/Kingmike3608/network-optimizer/actions/workflows/test.yml)
+
 A [Claude Code](https://claude.com/claude-code) skill that diagnoses and optimizes your computer (macOS, Windows or Linux) and your own devices:
 
 - **Network**: Wi-Fi signal and channel, latency and packet loss, DNS speed, throughput, bandwidth hogs, devices on your LAN.
@@ -21,7 +23,8 @@ Diagnostics change no settings; a local run saves its numbers in `~/.local/state
 | Comparison with the last run | Yes | No | Yes |
 | Focus mode | Yes | Yes | Yes (restoring priority needs sudo) |
 | USB-C scan, Android, iPhone | Yes | Yes (from Git Bash) | Yes |
-| Tested on real hardware | Yes | **Not yet** | **Not yet** |
+| Automated tests on every push | Yes | Yes | Yes |
+| Tested on a personal computer | Yes | **Not yet** | **Not yet** |
 
 ## Install
 
@@ -105,7 +108,7 @@ bash tests/web-experiments.sh     # ~2 min, page load times during a big downloa
 ## Limitations
 
 **General**
-- **Windows and Linux support has not been tested on real machines yet.** The code was written for them but only macOS has been run. Expect rough edges and please open an issue.
+- **Windows and Linux are only checked by automated tests on GitHub's servers**, which have no Wi-Fi, battery or everyday desktop apps, so those parts are untested there. Please open an issue if something looks off.
 - Diagnostics are a snapshot. Leaks or intermittent drops need a few runs over time to spot. Only the previous run is kept, not a full history.
 - Lag under load varies a lot between runs. Test twice before changing router settings.
 - Runs on other devices over SSH aren't saved for comparison.

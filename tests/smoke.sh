@@ -31,8 +31,11 @@ prio() { case $OS in
   Windows) powershell.exe -NoProfile -Command "(Get-Process perl | Select-Object -First 1).PriorityClass" | tr -d '\r';;
   Darwin) ps -o pri= -p $BY | tr -d ' ';; *) ps -o ni= -p $BY | tr -d ' ';; esac; }
 sleep 90 & PIDS+=($!); perl -e 'select(undef,undef,undef,90)' & BY=$!; PIDS+=($BY); sleep 1
+# GitHub's Windows machines start programs at low priority, which focus mode rightly leaves alone.
+[ "$OS" = Windows ] && powershell.exe -NoProfile -Command "Get-Process perl | ForEach-Object { \$_.PriorityClass = 'Normal' }"
 BEFORE=$(prio)
-bash "$S/focus.sh" start sleep; DURING=$(prio)
+START=$(bash "$S/focus.sh" start sleep 2>&1); DURING=$(prio); echo "$START"
+check "no errors from focus mode" '! echo "$START" | grep -qiE "error|not found"'
 check "status says on" 'bash "$S/focus.sh" status | grep -qi "on.*target"'
 check "other app lowered ($BEFORE -> $DURING)" '[ -n "$DURING" ] && [ "$DURING" != "$BEFORE" ]'
 bash "$S/focus.sh" stop; AFTER=$(prio)

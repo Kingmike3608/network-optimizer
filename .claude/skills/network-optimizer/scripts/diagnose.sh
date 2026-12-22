@@ -29,7 +29,7 @@ sample() {
   if mac; then  # top under-reads %CPU in its 2nd sample (58% for a 100% loop); the 3rd is accurate.
     top -l 3 -s 3 -stats pid,cpu,power,mem,command | awk '/^PID/{n++; next} n==3 && $5!="top"'
   else          # ps %cpu is an average since the process started, so it misses a new hog; top's 2nd sample doesn't.
-    top -b -n 2 -d 3 | awk '/^ *PID/{n++; next} n==2 && $12!="top" {print $1, $9, "-", "-", $12}'
+    top -b -w 200 -n 2 -d 3 | awk '/^ *PID/{n++; next} n==2 && $12!="top" {print $1, $9, "-", "-", $12}'
   fi
 }
 table() {  # stdin: sample lines, already sorted
@@ -101,7 +101,7 @@ wifi() {
 }
 latency() {
   sec "Latency (gateway = local link, 1.1.1.1 = internet)"
-  local h; for h in "$GW" 1.1.1.1; do [ -n "$h" ] && ping -c 10 -i 0.2 "$h" | tail -2 | sed "s/^/$h: /"; done
+  local h; for h in "$GW" 1.1.1.1; do [ -n "$h" ] && ping -c 10 -i 0.2 "$h" | tail -2 | grep . | sed "s/^/$h: /"; done
 }
 dns() {
   sec "DNS servers"
@@ -117,14 +117,17 @@ dns() {
     echo "INTERCEPTED: DNS queries to any server are answered by the router/ISP"
   else echo "not intercepted"; fi
 }
+conns() { grep -o '(("[^"]*"' | tr -d '("' | sort | uniq -c | sort -rn | head -8; }  # stdin: ss -p output
 bandwidth() {
-  sec "Top bandwidth users (bytes in/out, 2s sample)"
   if mac; then
+    sec "Top bandwidth users (bytes in/out, 2s sample)"
     # -L 2 prints two samples; the last line per process wins, which is the 2s delta.
     nettop -P -d -L 2 -s 2 -J bytes_in,bytes_out -x | awk -F, '$1!="" && $2 ~ /^[0-9]+$/ {in_[$1]=$2; out[$1]=$3}
       END {for (p in in_) if (in_[p]+out[p]>0) printf "%d %s in=%.1fKB out=%.1fKB\n", in_[p]+out[p], p, in_[p]/1024, out[p]/1024}' | sort -rn | head -8 | cut -d' ' -f2-
   else
-    (command -v nethogs >/dev/null && sudo -n nethogs -t -c 2 | tail -10) || ss -tunp | awk 'NR>1{print $7}' | sort | uniq -c | sort -rn | head -8
+    local n; n=$(command -v nethogs >/dev/null && sudo -n nethogs -t -c 2 | tail -10)
+    if [ -n "$n" ]; then sec "Top bandwidth users (KB/s sent, received)"; echo "$n"
+    else sec "Top network users (open connections per process)"; ss -tunp | conns; fi
   fi
 }
 lan() { sec "Devices on this LAN"; if mac; then arp -an | grep -v incomplete; else ip neigh | grep -v FAILED; fi; }

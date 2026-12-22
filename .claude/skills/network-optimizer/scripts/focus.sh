@@ -64,7 +64,7 @@ start)
   echo "Biggest memory users you could quit to free RAM:"
   ps -U "$(id -u)" -o rss=,comm= | sort -rn | while read -r rss path; do
     n=$(basename "$path"); echo "$n" | grep -qiE -- "^($KEEP)|$T" || printf "  %5d MB  %s\n" $((rss/1024)) "$n"
-  done | head -6
+  done 2>/dev/null | head -6
   ;;
 stop)
   [ -f "$STATE" ] || { echo "Focus mode is not on."; exit 0; }

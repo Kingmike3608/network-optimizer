@@ -27,7 +27,7 @@ Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 8 Id, 
 Sec "Power"
 Get-CimInstance Win32_Battery | ForEach-Object { "battery: $($_.EstimatedChargeRemaining)% status=$($_.BatteryStatus) (1=discharging, 2=on AC)" }
 if (-not (Get-CimInstance Win32_Battery)) { "no battery (desktop)" }
-powercfg /getactivescheme
+"$(powercfg /getactivescheme)"
 $full = (Get-CimInstance -Namespace root\wmi BatteryFullChargedCapacity).FullChargedCapacity
 $design = (Get-CimInstance -Namespace root\wmi BatteryStaticData).DesignedCapacity
 if ($full -and $design) { "battery health: {0:N0}% of design capacity" -f (100*$full/$design) }
