@@ -1,5 +1,6 @@
 #!/bin/bash
-# Read-only system + network snapshot for macOS or Linux (Windows: hands off to diagnose.ps1). Changes no settings.
+# Read-only system + network snapshot for macOS or Linux (Windows: hands off to diagnose.ps1). Changes no settings;
+# a local run saves its numbers in ~/.local/state/network-optimizer so the next run can show what changed.
 # Usage: diagnose.sh [--speed]   (--speed adds a ~20s throughput/bufferbloat test)
 # Runs locally, or on a remote device: ssh host 'bash -s' < diagnose.sh
 
@@ -135,6 +136,34 @@ speed() {
   fi
 }
 
+# --- compare with the last run ----------------------------------------------------------------------
+metrics() {  # "name<TAB>value" for each number worth tracking; reads the finished section files
+  cd "$T" || return
+  printf 'time since restart\t%s\n' "$(sed -nE 's/.*, up (.*)/\1/p' host)"
+  awk '/free percentage/{print "memory free\t" $NF} /MemAvailable/{a=$2} END{if(a) printf "memory available\t%d MB\n", a/1024}' memory
+  awk '/^swap:/{for(i=1;i<NF;i++) if($i=="used") print "swap used\t" $(i+2)} /^Swap:/{print "swap used\t" $3}' memory
+  awk '$1 ~ /^[0-9]+$/{m=$4; $1=$2=$3=$4=$5=""; sub(/^ +/,""); print "biggest app\t" m " " $0; exit}' top_mem
+  printf 'router\t%s\n' "$GW"
+  awk -v gw="$GW:" '{n=($1==gw)?"router":"internet"} /packet loss/{for(i=1;i<=NF;i++) if($i ~ /%/) print n " packet loss\t" $i}
+    /min\/avg/{split($0,a,"/"); printf "%s ping\t%.0f ms\n", n, a[5]}' latency
+  awk '/ ms$/{s+=$2; n++} END{if(n) printf "DNS lookup\t%.0f ms\n", s/n}' dns
+  awk -F': ' '/Signal/{split($2,a," /"); print "Wi-Fi signal\t" a[1]} /signal:/{print "Wi-Fi signal\t" $2}' wifi
+  [ -f speed ] && awk '/^Downlink capacity|^download/{print "download\t" $(NF-1) " " $NF} /^Uplink capacity/{print "upload\t" $(NF-1) " " $NF}
+    /Responsiveness/ && match($0,/[0-9]+ RPM/) {printf "lag during %s\t%.0f ms\n", ($1=="Uplink")?"upload":"download", 60000/substr($0,RSTART,RLENGTH-4)}' speed
+}
+compare() {  # each number keeps its own date, so a run without --speed doesn't lose the last speed result
+  local h="${XDG_STATE_HOME:-$HOME/.local/state}/network-optimizer/last.tsv"
+  mkdir -p "$(dirname "$h")" && touch "$h" || return
+  metrics > "$T/now"
+  sec "Compared with the last run"
+  awk -F'\t' -v new="$T/new" -v now="$(date '+%b %d %H:%M')" '
+    FILENAME==ARGV[1] {v[$1]=$2; d[$1]=$3; next}  # not NR==FNR: the file is empty on the first run
+    {if ($1 in v) {printf "%-22s %18s -> %-18s (was %s)\n", $1, v[$1], $2, d[$1]; n++}; print $1 "\t" $2 "\t" now > new; seen[$1]=1}
+    END {if (!n) print "first run on this computer; nothing to compare yet"
+         for (k in v) if (!(k in seen)) print k "\t" v[k] "\t" d[k] > new}' "$h" "$T/now"
+  [ -s "$T/new" ] && cp "$T/new" "$h"
+}
+
 # Quiet readings first, so the script's own busier checks don't show up in them; the speed test runs alone.
 par sample latency bandwidth load
 par host memory top_cpu top_mem top_energy power startup security link wifi dns lan
@@ -142,3 +171,6 @@ par host memory top_cpu top_mem top_energy power startup security link wifi dns 
 for f in host memory load top_cpu top_mem top_energy power startup security link wifi dns latency bandwidth lan speed; do
   [ -f "$T/$f" ] && cat "$T/$f"
 done
+# Over SSH the script arrives on stdin, not as a file: leave nothing behind on that device.
+[ -f "$0" ] && compare
+exit 0
