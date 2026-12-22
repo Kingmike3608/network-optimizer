@@ -8,7 +8,7 @@ A [Claude Code](https://claude.com/claude-code) skill that diagnoses and optimiz
 - **USB-C**: plug in another computer, a Raspberry Pi, an Android phone or an iPhone/iPad and check it over the cable.
 - **Focus mode**: dedicates the computer to one app (game, render, export, call). Every other app drops to low priority and the computer stays awake; one command undoes it.
 
-Diagnostics are read-only. Claude proposes fixes ranked by impact and applies each one only after you say yes. It never types your password: `sudo` and admin commands are handed to you to run.
+Diagnostics are read-only. Claude proposes fixes ranked by impact and applies only the ones you approve; one yes can cover the whole list. Router, firewall and other-device changes each need their own yes. It never types your password: `sudo` and admin commands are handed to you to run.
 
 ## Platform support
 
@@ -115,7 +115,7 @@ Install adb with `brew install android-platform-tools` (macOS), `sudo apt instal
 - Bufferbloat isn't measured; the speed test is a plain download.
 
 **Focus mode**
-- It lowers the priority of other apps; it doesn't quit them or free their memory. Quitting is offered app by app.
+- It lowers the priority of other apps; it doesn't quit them or free their memory. Claude asks once which apps to quit.
 - Apps opened after `start` keep normal priority; run `start` again to catch them.
 - macOS: background priority also throttles other apps' disk and network use, but this isn't measured or guaranteed.
 - Windows: only CPU priority changes (others BelowNormal, the target High). Disk and network aren't throttled. It changes only your own processes, not system services.

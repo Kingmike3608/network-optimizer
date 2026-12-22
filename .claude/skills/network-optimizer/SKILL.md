@@ -70,9 +70,14 @@ user steps to do in the device's own admin page or app.
 
 Summarize: what's wrong, evidence (numbers), and a ranked list of fixes — biggest win first.
 
-## 4. Apply (only with a clear yes, per change)
+## 4. Apply (only what the user approves)
 
-Before any change, record the current value so it can be undone, and tell the user exactly what will change.
+Ask once: name every fix you propose and exactly what each will change. A yes covers the whole list, and a user who
+already asked for a specific fix has approved it. Then carry them all out, and report minor side effects instead of
+stopping to ask again. Ask again only for something that wasn't on the list, or if a step could cause serious harm the
+user doesn't know about, such as losing unsaved work or cutting off access to a device.
+
+Before each change, record the current value so it can be undone.
 
 **macOS** (`networksetup -listallnetworkservices` for the service name):
 - DNS: `networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1` — undo: `networksetup -setdnsservers Wi-Fi empty`
@@ -97,14 +102,16 @@ Before any change, record the current value so it can be undone, and tell the us
 Only force-kill (`kill -9`, `Stop-Process -Force`) a hung app, and say unsaved work may be lost.
 Never quit or kill system processes (owned by root/SYSTEM, or kernel_task, WindowServer, launchd, csrss, dwm, explorer, systemd, Xorg).
 `sudo` / admin commands: give the user the command to run themselves in their terminal — never enter their password.
-Never change router settings, firewall rules or another device's config without the user approving that specific change.
+Never change router settings, firewall rules or another device's config without the user approving that specific change:
+each needs its own yes, even when the user approved a list.
 Re-run step 1 afterwards and show before/after numbers.
 
 ## 5. Focus mode: dedicate the computer to one task
 
 When the user wants everything going to one app or task (a game, render, export, video call, build):
 
-1. Make sure the target app is running, then with the user's OK:
+1. Make sure the target app is running, then start focus mode. A user who asked for it has already approved it; ask
+   first only when it's your suggestion:
    ```bash
    bash "${CLAUDE_SKILL_DIR}/scripts/focus.sh" start "<App name>"
    ```
@@ -113,8 +120,8 @@ When the user wants everything going to one app or task (a game, render, export,
    - macOS: background policy (CPU, disk and network throttled).
    - Windows: others BelowNormal, the target High.
    - Linux: others nice 10 + idle disk priority; sleep blocked with systemd-inhibit where available.
-2. Free memory: the script lists the biggest memory users. Offer to quit specific ones (ask per app,
-   quit politely as in step 4), heaviest first: browsers, chat apps, mail.
+2. Free memory: the script lists the biggest memory users. Ask in one question which of them to quit, naming each app,
+   heaviest first (browsers, chat apps, mail), then quit the ones the user picks politely, as in step 4.
 3. Give the user these to do themselves if they apply:
    - macOS: Low Power Mode on → `sudo pmset -a lowpowermode 0`; Time Machine → `sudo tmutil disable` (undo: `enable`); Focus / Do Not Disturb in Control Center.
    - Windows: power mode → Best performance (Settings → System → Power); pause Windows Update (Settings → Windows Update → Pause); Do not disturb in notifications.
