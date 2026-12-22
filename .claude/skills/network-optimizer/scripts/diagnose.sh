@@ -16,10 +16,10 @@ if [ "$OS" = Darwin ]; then
   memory_pressure -Q 2>/dev/null | tail -1
   echo "swap: $(sysctl -n vm.swapusage)"
   sec "CPU load (1/5/15 min, $(sysctl -n hw.ncpu) cores)"; sysctl -n vm.loadavg
-  # top needs 2 samples for accurate %CPU/power; the second block is the one that counts.
-  sec "Top CPU"; top -l 2 -n 8 -o cpu -stats pid,command,cpu,mem 2>/dev/null | awk '/^PID/{n++} n==2'
+  # top under-reads %CPU/power in its 2nd sample (58% for a 100% loop); the 3rd is accurate.
+  sec "Top CPU"; top -l 3 -s 1 -n 8 -o cpu -stats pid,command,cpu,mem 2>/dev/null | awk '/^PID/{n++} n==3'
   sec "Top memory"; top -l 1 -n 8 -o mem -stats pid,command,mem,cpu 2>/dev/null | awk '/^PID/{f=1} f'
-  sec "Top energy impact"; top -l 2 -n 8 -o power -stats pid,command,power,cpu 2>/dev/null | awk '/^PID/{n++} n==2'
+  sec "Top energy impact"; top -l 3 -s 1 -n 8 -o power -stats pid,command,power,cpu 2>/dev/null | awk '/^PID/{n++} n==3'
   sec "Power"
   pmset -g batt | tail -n +2
   system_profiler SPPowerDataType 2>/dev/null | grep -E 'Cycle Count|Condition|Maximum Capacity'
