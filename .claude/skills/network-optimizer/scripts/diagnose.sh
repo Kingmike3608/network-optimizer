@@ -1,7 +1,7 @@
 #!/bin/bash
 # Read-only system + network snapshot for macOS or Linux (Windows: hands off to diagnose.ps1). Changes no settings;
 # a local run saves its numbers in ~/.local/state/network-optimizer so the next run can show what changed.
-# Usage: diagnose.sh [--speed]   (--speed adds a ~20s throughput/bufferbloat test)
+# Usage: diagnose.sh [--speed]   (--speed adds a ~40s throughput/bufferbloat test)
 # Runs locally, or on a remote device: ssh host 'bash -s' < diagnose.sh
 
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*)

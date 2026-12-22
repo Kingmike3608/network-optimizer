@@ -3,12 +3,13 @@
 A [Claude Code](https://claude.com/claude-code) skill that diagnoses and optimizes your computer (macOS, Windows or Linux) and your own devices:
 
 - **Network**: Wi-Fi signal and channel, latency and packet loss, DNS speed, throughput, bandwidth hogs, devices on your LAN.
-- **System**: memory pressure and swap, CPU hogs, battery health, power plan, energy impact and apps keeping the computer awake (macOS), thermal throttling.
+- **System**: time since restart, memory pressure and swap, CPU hogs, battery health, power plan, energy impact and apps keeping the computer awake (macOS), thermal throttling, apps that start at login, and whether Gatekeeper, Defender or the firewall is off.
+- **Before and after**: each run shows what changed since the last one, even across a restart (macOS and Linux).
 - **Your other devices**: runs the same checks over SSH (key auth only) on Macs, Windows PCs and Linux boxes you list.
 - **USB-C**: plug in another computer, a Raspberry Pi, an Android phone or an iPhone/iPad and check it over the cable.
 - **Focus mode**: dedicates the computer to one app (game, render, export, call). Every other app drops to low priority and the computer stays awake; one command undoes it.
 
-Diagnostics are read-only. Claude proposes fixes ranked by impact and applies only the ones you approve; one yes can cover the whole list. Router, firewall and other-device changes each need their own yes. It never types your password: `sudo` and admin commands are handed to you to run.
+Diagnostics change no settings; a local run saves its numbers in `~/.local/state/network-optimizer` for the next comparison. Claude proposes fixes ranked by impact and applies only the ones you approve; one yes can cover the whole list. Router, firewall and other-device changes each need their own yes. It never types your password: `sudo` and admin commands are handed to you to run.
 
 ## Platform support
 
@@ -17,6 +18,7 @@ Diagnostics are read-only. Claude proposes fixes ranked by impact and applies on
 | Network + system diagnostics | Yes | Yes (PowerShell) | Yes |
 | Speed test | Built-in `networkQuality` (adds bufferbloat) | 25 MB download from Cloudflare | 25 MB download from Cloudflare |
 | Per-app bandwidth | Bytes per app | Open connections per app | Connections per app (bytes with `nethogs`) |
+| Comparison with the last run | Yes | No | Yes |
 | Focus mode | Yes | Yes | Yes (restoring priority needs sudo) |
 | USB-C scan, Android, iPhone | Yes | Yes (from Git Bash) | Yes |
 | Tested on real hardware | Yes | **Not yet** | **Not yet** |
@@ -92,15 +94,29 @@ bash .claude/skills/network-optimizer/scripts/usb.sh ios [udid]
 
 Install adb with `brew install android-platform-tools` (macOS), `sudo apt install adb` (Linux) or `winget install Google.PlatformTools` (Windows). Install libimobiledevice with `brew install libimobiledevice` (macOS) or `sudo apt install libimobiledevice-utils` (Linux); on Windows, get it from libimobiledevice.org. Claude installs these only with your OK.
 
+## Tests
+
+```bash
+bash tests/smoke.sh               # ~40s, macOS, Linux or Git Bash on Windows; GitHub runs it on all three after each push
+bash tests/macos-experiments.sh   # ~1 min, plants known problems and measures focus mode; loads every CPU core
+bash tests/web-experiments.sh     # ~2 min, page load times during a big download; downloads 1-3 GB
+```
+
 ## Limitations
 
 **General**
 - **Windows and Linux support has not been tested on real machines yet.** The code was written for them but only macOS has been run. Expect rough edges and please open an issue.
-- Diagnostics are a snapshot. Leaks or intermittent drops need a few runs over time to spot.
+- Diagnostics are a snapshot. Leaks or intermittent drops need a few runs over time to spot. Only the previous run is kept, not a full history.
+- Lag under load varies a lot between runs. Test twice before changing router settings.
+- Runs on other devices over SSH aren't saved for comparison.
 - Claude can't change router settings (QoS/SQM, channels, firmware); it gives you steps for the router's app or admin page.
 - `sudo` and admin commands are handed to you to run; Claude never enters passwords.
 - Remote devices need SSH key login. Password-only SSH is not supported.
 - Phones, TVs, consoles and smart-home devices on the network can only be seen and pinged, not checked or changed.
+
+**macOS**
+- Listing login apps may ask once for permission to control System Events. Without it, that section is empty.
+- A heavy Safari page shows up as `com.apple.WebKit`, without its address.
 
 **Windows**
 - Per-app bandwidth in bytes needs admin tracing, so it shows open connections per app instead.

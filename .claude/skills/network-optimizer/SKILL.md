@@ -17,11 +17,15 @@ from Git Bash (Claude Code's shell on Windows); from PowerShell, run the `.ps1` 
 Run the read-only snapshot on this machine (memory, CPU, energy, then network):
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/diagnose.sh"          # ~20s
-bash "${CLAUDE_SKILL_DIR}/scripts/diagnose.sh" --speed  # adds a throughput test (and bufferbloat on macOS)
+bash "${CLAUDE_SKILL_DIR}/scripts/diagnose.sh"          # ~11s
+bash "${CLAUDE_SKILL_DIR}/scripts/diagnose.sh" --speed  # ~40s more: adds a throughput test (and bufferbloat on macOS)
 ```
 
 Use `--speed` when the complaint is a slow or laggy connection. Skip it when the question is only about memory, CPU or battery.
+
+On macOS and Linux the output ends with "Compared with the last run" (each number with the date it was last measured).
+Use it for before/after tables. If "router" changed, the network numbers are from two different networks: don't compare them.
+Runs over SSH aren't saved, so compare those from the conversation.
 
 ## 2. Reach the user's other devices
 
@@ -53,7 +57,7 @@ user steps to do in the device's own admin page or app.
 | Gateway 100% loss but internet works | Router blocks ping | Not a problem; judge by the 1.1.1.1 numbers |
 | Gateway fine, 1.1.1.1 bad | ISP / modem | Reboot modem, call ISP with the ping numbers |
 | Signal worse than -70 dBm (or under 50% on Windows), low Tx rate | Range | Same as row 1 |
-| Responsiveness "Low" / RPM < 200 under load | Bufferbloat | Turn on SQM / Smart Queue / QoS in the router |
+| Responsiveness "Low" / RPM < 200 under load | Bufferbloat | Turn on SQM / Smart Queue / QoS in the router. One reading proves little (the same line measured 46 ms, then 299 ms, seven minutes apart): run `networkQuality -s` once more first |
 | DNS lookups >100 ms, and "DNS interception" says not intercepted | Slow resolver | Switch DNS to 1.1.1.1 / 9.9.9.9 / 8.8.8.8 |
 | "DNS interception" says INTERCEPTED | Router/ISP answers all DNS itself | Don't propose a DNS server change: it has no effect. If lookups are slow, suggest the browser's secure DNS (DNS over HTTPS) setting, which bypasses the interception, or the router's own DNS settings |
 | A big download/upload running while browsing is slow | Bandwidth contention | Focus mode on the browser (tested: page loads 2-3x faster with a competing download), or pause the transfer |
@@ -61,10 +65,14 @@ user steps to do in the device's own admin page or app.
 | MTU not 1500 on Ethernet/Wi-Fi | Misconfig | Reset to 1500 unless VPN/PPPoE needs less |
 | Memory free under 20%, or swap/page file used over half | Memory pressure | Quit or restart the biggest apps in "Top memory" (browsers with many tabs first) |
 | One process high in "Top memory" that keeps growing (re-run to compare) | Memory leak | Restart that app |
-| Load above core count / CPU near 100%, or a process pinned near 100% | CPU hog / runaway | Quit or restart it; if it's a system process (mds, kernel_task, MsMpEng, SearchIndexer, Windows Update, kswapd), explain: indexing, scanning, updates or heat, usually temporary |
+| WindowServer over ~2 GB, usually after weeks without a restart | macOS's screen drawing process has bloated | Restart the Mac: the only fix (tested: 6.3 GB → 0.4 GB, swap 2.7 GB → almost none). Save work first; it closes Claude too |
+| `com.apple.WebKit` large and RUNNING for days | One Safari page that never lets go of its images or video | Close that tab (reloading may not free it). Smaller fix than quitting Safari. The page's address isn't visible to you: ask, or point to Activity Monitor |
+| Load above core count / CPU near 100%, or a process pinned near 100% | CPU hog / runaway | Quit or restart it; if it's a system process (mds, kernel_task, MsMpEng, SearchIndexer, Windows Update, kswapd), explain: indexing, scanning, updates or heat, usually temporary. Check again a minute later before calling it a problem; `ps -o etime,time -p <pid>` shows whether it has been busy all along |
 | High "Top energy impact" on battery | Battery drain | Quit the app, or check its settings (background sync, video, GPU) |
 | Unexpected entries in "Apps keeping the Mac awake" | Sleep blocked | Quit that app or turn off its keep-awake setting |
 | Battery health / Maximum Capacity under 80% | Worn battery | Tell the user; needs a battery service. Not fixable in software |
+| Apps in "Starts at login" the user may not need, or listed twice | Memory and CPU used from every login | Offer to remove them from login (step 4); the app stays installed |
+| Gatekeeper disabled, Defender or firewall off | Security check turned off, maybe on purpose | Mention it once and say where to turn it on (System Settings → Privacy & Security; Windows Security). Leave the change to the user |
 | Thermal warnings recorded | Overheating, CPU throttled | Fix CPU hogs, hard flat surface, clean vents |
 | Windows power plan "Power saver" while plugged in | Throttled on purpose | Switch to Balanced / Best performance |
 
@@ -84,7 +92,9 @@ Before each change, record the current value so it can be undone.
 - Flush DNS cache: `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`
 - Quit an app politely: `osascript -e 'quit app "Name"'`
 - Low Power Mode: `sudo pmset -a lowpowermode 1` — undo: `sudo pmset -a lowpowermode 0`
-- Login items: System Settings → General → Login Items.
+- Stop an app opening at login: `osascript -e 'tell application "System Events" to delete login item "Name"'`. Then check the
+  app's own "launch at startup" setting (often in `~/Library/Application Support/<App>/`): if it stays on, the app puts itself back.
+  Undo: add it again in System Settings → General → Login Items. Entries marked "background:" are managed there too.
 
 **Windows** (PowerShell):
 - DNS (admin): `Set-DnsClientServerAddress -InterfaceAlias "Wi-Fi" -ServerAddresses 1.1.1.1,1.0.0.1` — undo: `-ResetServerAddresses`
@@ -104,7 +114,7 @@ Never quit or kill system processes (owned by root/SYSTEM, or kernel_task, Windo
 `sudo` / admin commands: give the user the command to run themselves in their terminal — never enter their password.
 Never change router settings, firewall rules or another device's config without the user approving that specific change:
 each needs its own yes, even when the user approved a list.
-Re-run step 1 afterwards and show before/after numbers.
+Re-run step 1 afterwards and show before/after numbers. After a restart, ask the user to say "run it again": the saved numbers survive it.
 
 ## 5. Focus mode: dedicate the computer to one task
 
